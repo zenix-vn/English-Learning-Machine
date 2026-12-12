@@ -4,6 +4,7 @@ import logging
 import re
 import time
 
+import aiohttp
 from aiohttp import web
 
 from . import store, sync
@@ -18,6 +19,31 @@ FIRMWARE_NAME = re.compile(r"^english-learner_([0-9][A-Za-z0-9.\-]*)\.bin$")
 
 def version_key(v: str) -> tuple:
     return tuple(int(p) for p in re.findall(r"\d+", v)) or (0,)
+
+
+AIHD_OTA_URL = "https://ai.hocde.vn/api/ota/{slug}"
+_aihd_cache: dict[str, tuple[float, dict | None]] = {}
+
+
+async def aihd_release(slug: str) -> dict | None:
+    """Latest release published on ai.hocde.vn for this firmware ({version, url, sha256, ...}), cached 10 minutes."""
+    hit = _aihd_cache.get(slug)
+    if hit and time.monotonic() - hit[0] < 600:
+        return hit[1]
+    info = None
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as s:
+            async with s.get(AIHD_OTA_URL.format(slug=slug)) as r:
+                if r.status == 200:
+                    j = await r.json(content_type=None)
+                    if isinstance(j, dict) and str(j.get("url", "")).startswith("https://") and j.get("version"):
+                        info = j
+    except Exception as ex:  # network trouble: no offer this time, the device asks again at its next boot
+        log.warning("ai.hocde.vn OTA lookup failed: %s", ex)
+        if hit:
+            return hit[1]
+    _aihd_cache[slug] = (time.monotonic(), info)
+    return info
 
 
 def client_ip(request: web.Request) -> str:
@@ -73,6 +99,10 @@ async def ota(request: web.Request) -> web.Response:
         name = f"english-learner_{release}.bin"
         if (FIRMWARE_DIR / name).is_file() and version_key(release) > version_key(current):
             firmware = {"version": release, "url": f"{cfg['public_http_url']}/firmware/{name}"}
+    elif eff["aihd_ota_slug"] and device["status"] == "approved":  # no local release: follow ai.hocde.vn
+        info = await aihd_release(eff["aihd_ota_slug"])
+        if info and version_key(str(info["version"])) > version_key(current):
+            firmware = {"version": str(info["version"]), "url": info["url"]}
     reply = {
         "server_time": {"timestamp": int(time.time() * 1000),
                         "timezone_offset": cfg["timezone_offset_minutes"]},

@@ -50,7 +50,7 @@ SETTING_KEYS = {
     "prompt": str, "wake_greeting": str, "tts_voice": str, "tts_voice_vi": str, "tts_rate": str,
     "silence_ms": int, "temperature": float, "max_tokens": int, "history_messages": int,
     "approval_required": bool, "daily_cost_limit": float, "log_retention_days": int,
-    "firmware_release": str, "default_deck": int, "max_new_per_ip_day": int,
+    "firmware_release": str, "aihd_ota_slug": str, "default_deck": int, "max_new_per_ip_day": int,
 }
 
 _models = {"at": 0.0, "data": []}

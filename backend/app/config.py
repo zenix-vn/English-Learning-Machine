@@ -36,6 +36,7 @@ SETTINGS_DEFAULTS = {
     "daily_cost_limit": 2.0,      # USD per day across all devices, 0 = unlimited
     "log_retention_days": 30,
     "firmware_release": "",       # version offered to devices through OTA
+    "aihd_ota_slug": "folotoy-passport",  # no local release: offer ai.hocde.vn's /api/ota/<slug> ("" = off)
     "default_deck": 0,            # vocabulary deck used by devices without their own (0 = first deck)
     "max_new_per_ip_day": 10,     # new devices one IP address may register per day (0 = unlimited)
 }
@@ -81,6 +82,7 @@ def effective(cfg: dict) -> dict:
         "daily_cost_limit": float(s["daily_cost_limit"] or 0),
         "log_retention_days": int(s["log_retention_days"] or 0),
         "firmware_release": s["firmware_release"],
+        "aihd_ota_slug": (s["aihd_ota_slug"] or "").strip(),
         "max_new_per_ip_day": int(s["max_new_per_ip_day"] or 0),
     }
 
